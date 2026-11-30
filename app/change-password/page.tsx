@@ -7,7 +7,7 @@ import { authServer } from "@/lib/auth-server";
 import { db } from "@/lib/db";
 import { userRecoveryMeta } from "@/lib/schema";
 import { ForcePasswordChangeForm } from "./ForcePasswordChangeForm";
-import { FORCE_CHANGE_COOKIE } from "./actions";
+import { FORCE_CHANGE_COOKIE } from "./constants";
 
 export default async function ChangePasswordPage() {
     const t = await getT();

@@ -7,10 +7,9 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { userRecoveryMeta } from "@/lib/schema";
 import { getT } from "@/lib/i18n/server";
+import { FORCE_CHANGE_COOKIE } from "./constants";
 
 type ChangePasswordState = { status: "idle" | "success" | "error"; message: string };
-
-export const FORCE_CHANGE_COOKIE = "gigsona:force-pw-change";
 
 export async function changePasswordAction(
     _previousState: ChangePasswordState,

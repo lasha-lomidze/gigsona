@@ -11,7 +11,6 @@ export type PageLoadingVariant =
     | "search"
     | "admin"
     | "settings"
-    | "resetPassword"
     | "generic";
 
 function Block({ className }: { className: string }) {
@@ -171,7 +170,7 @@ function HistorySkeleton() {
                     <Block className="h-4 w-28" />
                 </div>
                 <div className="overflow-x-auto">
-                    <div className="mb-2 grid min-w-[720px] grid-cols-[minmax(8rem,1fr)_repeat(6,minmax(2.5rem,0.5fr))_minmax(3.5rem,0.5fr)] gap-3">
+                    <div className="mb-2 grid min-w-180 grid-cols-[minmax(8rem,1fr)_repeat(6,minmax(2.5rem,0.5fr))_minmax(3.5rem,0.5fr)] gap-3">
                         {Array.from({ length: 8 }, (_, item) => <Block key={item} className="h-4" />)}
                     </div>
                     <GridRows count={5} columns="min-w-[720px] grid-cols-[minmax(8rem,1fr)_repeat(6,minmax(2.5rem,0.5fr))_minmax(3.5rem,0.5fr)]" />
@@ -212,7 +211,7 @@ function ManageSkeleton() {
                         <Block className="h-8 w-32" />
                     </div>
                     <div className="overflow-x-auto p-4">
-                        <div className="mb-3 grid min-w-[620px] grid-cols-[minmax(8rem,1.2fr)_repeat(6,minmax(2.8rem,0.8fr))] gap-2">
+                        <div className="mb-3 grid min-w-155 grid-cols-[minmax(8rem,1.2fr)_repeat(6,minmax(2.8rem,0.8fr))] gap-2">
                             {Array.from({ length: 7 }, (_, item) => <Block key={item} className="h-4" />)}
                         </div>
                         <GridRows count={7} cells={7} columns="min-w-[620px] grid-cols-[minmax(8rem,1.2fr)_repeat(6,minmax(2.8rem,0.8fr))]" />
@@ -340,16 +339,6 @@ function SettingsSkeleton() {
     );
 }
 
-function ResetPasswordSkeleton() {
-    return (
-        <div className="mx-auto w-full max-w-2xl py-10">
-            <PageHeading />
-            <Block className="h-4 w-full max-w-lg" />
-            <Block className="mt-6 h-10 w-44" />
-        </div>
-    );
-}
-
 function GenericSkeleton() {
     return (
         <div className="flex flex-col gap-6">
@@ -371,7 +360,6 @@ export default async function PageLoading({ variant = "generic" }: { variant?: P
         search: <SearchSkeleton />,
         admin: <AdminSkeleton />,
         settings: <SettingsSkeleton />,
-        resetPassword: <ResetPasswordSkeleton />,
         generic: <GenericSkeleton />,
     }[variant];
 

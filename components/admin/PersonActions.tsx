@@ -14,6 +14,7 @@ import {
     type Person,
 } from "./config";
 import { Feedback, Field, fieldClass, selectClass } from "./shared";
+import { PasswordResetButton } from "./PasswordResetButton";
 
 interface PersonActionsProps {
     person: Person;
@@ -177,6 +178,7 @@ export function PersonActions({
                         )}
                     </div>
                     <div className="mt-2"><Feedback state={statusState} /></div>
+                    <PasswordResetButton profileId={person.profileId} userId={person.userId} />
                 </div>
             )}
         </article>

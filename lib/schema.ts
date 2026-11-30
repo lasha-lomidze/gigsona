@@ -187,6 +187,11 @@ export const userRelations = relations(users, ({ many, one }) => ({
         fields: [users.id],
         references: [profiles.userId],
     }),
+    backupCodes: many(userBackupCodes),
+    recoveryMeta: one(userRecoveryMeta, {
+        fields: [users.id],
+        references: [userRecoveryMeta.userId],
+    }),
 }));
 
 export const sessionRelations = relations(sessions, ({ one }) => ({
@@ -261,5 +266,43 @@ export const studentRelations = relations(students, ({ one, many }) => ({
     group: one(groups, {
         fields: [students.groupId],
         references: [groups.id],
+    }),
+}));
+
+// === PASSWORD RECOVERY ===
+// Separate from Better Auth tables — purely application-level recovery.
+
+export const userBackupCodes = pgTable("user_backup_codes", {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    usedAt: timestamp("used_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+    index("backup_codes_user_idx").on(table.userId),
+    index("backup_codes_hash_idx").on(table.codeHash),
+]);
+
+export const userRecoveryMeta = pgTable("user_recovery_meta", {
+    userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+    mustChangePassword: boolean("must_change_password").default(false).notNull(),
+    mustChangePasswordAt: timestamp("must_change_password_at"),
+    // SHA-256 hash of a one-time admin-issued temp password; cleared on use.
+    tempPasswordHash: text("temp_password_hash"),
+    backupCodesGeneratedAt: timestamp("backup_codes_generated_at"),
+    updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => /* @__PURE__ */ new Date()).notNull(),
+});
+
+export const userBackupCodesRelations = relations(userBackupCodes, ({ one }) => ({
+    user: one(users, {
+        fields: [userBackupCodes.userId],
+        references: [users.id],
+    }),
+}));
+
+export const userRecoveryMetaRelations = relations(userRecoveryMeta, ({ one }) => ({
+    user: one(users, {
+        fields: [userRecoveryMeta.userId],
+        references: [users.id],
     }),
 }));

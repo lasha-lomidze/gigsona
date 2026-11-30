@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { FiX } from 'react-icons/fi'
+import Link from 'next/link'
 import { AnimatePresence, motion } from 'motion/react'
 import { motionDuration, motionEase } from './ui/motion'
 import { useStore } from '../store/store'
@@ -84,10 +85,21 @@ export const SignIn = () => {
                         {t('auth.common.email')}
                         <input type="email" name="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="field mt-1.5" />
                     </label>
-                    <label className="block text-xs font-medium text-muted">
-                        {t('auth.common.password')}
-                        <input type="password" name="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className="field mt-1.5" />
-                    </label>
+                    <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-muted">
+                            {t('auth.common.password')}
+                            <input type="password" name="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className="field mt-1.5" />
+                        </label>
+                        <div className="flex justify-end">
+                            <Link
+                                href="/recover"
+                                onClick={() => setModal(null)}
+                                className="text-xs text-faint transition hover:text-accent"
+                            >
+                                {t('auth.signIn.forgotPassword')}
+                            </Link>
+                        </div>
+                    </div>
                     {message && <p role="alert" className="text-sm text-danger">{message}</p>}
                     <button type="submit" disabled={pending} className="btn btn-primary h-11">
                         {pending ? t('auth.signIn.pending') : t('auth.signIn.submit')}

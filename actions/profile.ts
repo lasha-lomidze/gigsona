@@ -5,10 +5,11 @@ import { revalidatePath, updateTag } from "next/cache";
 import { MANAGE_ROSTER_TAG } from "@/lib/manage-roster";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
-import { profiles } from "@/lib/schema";
+import { profiles, userBackupCodes, userRecoveryMeta } from "@/lib/schema";
 import { eq } from "drizzle-orm";
 import { isValidAvatarId } from "@/lib/avatars";
 import { getT } from "@/lib/i18n/server";
+import { generateBackupCodes, hashBackupCode } from "@/lib/recovery-crypto";
 
 type ProfileNameState = { status: "idle" | "success" | "error"; message: string; savedName?: string; savedAvatarId?: string | null; savedBio?: string };
 
@@ -66,7 +67,7 @@ export async function saveProfileNameAction(
 }
 
 
-export const claimSignupProfile = async (): Promise<{ ok: boolean; message: string }> => {
+export const claimSignupProfile = async (): Promise<{ ok: boolean; message: string; backupCodes?: string[] }> => {
     const t = await getT();
     try {
         const session = await auth.api.getSession({ headers: await headers() });
@@ -89,22 +90,48 @@ export const claimSignupProfile = async (): Promise<{ ok: boolean; message: stri
             return { ok: false, message: t("errors.auth.reservedProfileLinked") };
         } else {
             const [existingProfile] = await db.select({ id: profiles.id }).from(profiles).where(eq(profiles.userId, userId));
-            if (existingProfile) return { ok: true, message: t("errors.auth.accountReady") };
+            if (!existingProfile) {
+                await db.insert(profiles).values({
+                    userId,
+                    email,
+                    displayName: session.user.name,
+                    firstName: session.user.name.split(' ')[0] || session.user.name,
+                    lastName: session.user.name.split(' ').slice(1).join(' ') || null,
+                    role: 'anonymous',
+                });
+            }
+        }
 
-            await db.insert(profiles).values({
-                userId,
-                email,
-                displayName: session.user.name,
-                firstName: session.user.name.split(' ')[0] || session.user.name,
-                lastName: session.user.name.split(' ').slice(1).join(' ') || null,
-                role: 'anonymous',
-            });
+        // Auto-generate backup codes for new user if they don't already have any
+        let plainCodes: string[] | undefined;
+        const [existingMeta] = await db
+            .select({ userId: userRecoveryMeta.userId })
+            .from(userRecoveryMeta)
+            .where(eq(userRecoveryMeta.userId, userId));
+
+        if (!existingMeta) {
+            plainCodes = generateBackupCodes(8);
+            await db.insert(userBackupCodes).values(
+                plainCodes.map((code) => ({
+                    userId,
+                    codeHash: hashBackupCode(code),
+                })),
+            );
+
+            await db
+                .insert(userRecoveryMeta)
+                .values({
+                    userId,
+                    mustChangePassword: false,
+                    backupCodesGeneratedAt: new Date(),
+                })
+                .onConflictDoNothing();
         }
 
         updateTag(MANAGE_ROSTER_TAG);
 
         revalidatePath('/admin');
-        return { ok: true, message: t("errors.auth.accountReady") };
+        return { ok: true, message: t("errors.auth.accountReady"), backupCodes: plainCodes };
     } catch (error) {
         console.error("[Auth Error]:", error instanceof Error ? error.message : String(error));
         return { ok: false, message: t("errors.auth.accountSetupFailed") };

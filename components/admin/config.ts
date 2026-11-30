@@ -53,6 +53,12 @@ export const tabConfig = {
         searchPlaceholderKey: "admin.search.placeholder.groups",
         searchAriaKey: "admin.search.aria.groups",
     },
+    unassigned: {
+        role: null,
+        labelKey: "admin.tab.unassigned",
+        searchPlaceholderKey: "admin.search.placeholder.unassigned",
+        searchAriaKey: "admin.search.aria.unassigned",
+    },
 } as const;
 
 export type RoleTab = keyof typeof tabConfig;

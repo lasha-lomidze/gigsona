@@ -1,14 +1,15 @@
 "use server";
 
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath, updateTag } from "next/cache";
 import { MANAGE_ROSTER_TAG } from "@/lib/manage-roster";
 import { db } from "@/lib/db";
 import { assistants, groupMembers, groups, mentors, profiles, students, users } from "@/lib/schema";
-import { clearProfileGroups, setProfileGroups, transferOwnership } from "@/lib/group-members";
+import { clearProfileGroups, setProfileGroups } from "@/lib/group-members";
 import { getT } from "@/lib/i18n/server";
 import type { Role } from "@/types/types";
 import { formText, requireAdminAccess, type AdminActionState, type Translate } from "./action-helpers";
+import { hasAnotherActiveMentor, transferMentorGroups } from "./role-helpers";
 
 const allowedRoles: Role[] = ["mentor", "assistant", "student"];
 
@@ -68,39 +69,6 @@ const groupsForRole = async (profileId: number, role: Role) => {
         return rows.map((row) => row.groupId);
     }
     return [];
-};
-
-const transferMentorGroups = async (profileId: number, actingProfileId: number, t: Translate) => {
-    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(groupMembers)
-        .where(and(eq(groupMembers.profileId, profileId), eq(groupMembers.role, "owner")));
-    if (count === 0) return;
-
-    if (profileId !== actingProfileId) {
-        await transferOwnership(profileId, actingProfileId);
-        return;
-    }
-
-    const [replacement] = await db.select({ profileId: profiles.id })
-        .from(profiles)
-        .where(and(
-            eq(profiles.role, "mentor"),
-            eq(profiles.status, "active"),
-            ne(profiles.id, profileId),
-        ));
-    if (!replacement) {
-        throw new Error(t("errors.admin.mentorOwnsGroups"));
-    }
-    await transferOwnership(profileId, replacement.profileId);
-};
-
-const hasAnotherActiveMentor = async (profileId: number) => {
-    const [otherMentor] = await db.select({ id: profiles.id }).from(profiles)
-        .where(and(
-            eq(profiles.role, "mentor"),
-            eq(profiles.status, "active"),
-            ne(profiles.id, profileId),
-        ));
-    return Boolean(otherMentor);
 };
 
 export async function changeProfileRoleAction(

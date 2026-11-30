@@ -13,7 +13,7 @@ export const requireAdminAccess = async (t: Translate) => {
     if (!profile || (profile.role !== "mentor" && profile.role !== "assistant") || profile.profileId === null) {
         throw new Error(t("errors.admin.manageProfilesAccessRequired"));
     }
-    return { profileId: profile.profileId, role: profile.role };
+    return { profileId: profile.profileId, userId: profile.userId, role: profile.role };
 };
 
 export const requireMentor = async (t: Translate) => {

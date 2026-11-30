@@ -14,7 +14,6 @@ import {
     tabConfig,
     type Account,
     type ActionState,
-    type DirectoryView,
     type Group,
     type Person,
     type RoleTab,
@@ -22,6 +21,7 @@ import {
 } from "./admin/config";
 import { GroupOwnerEditor } from "./admin/GroupOwnerEditor";
 import { PersonActions } from "./admin/PersonActions";
+import { UnassignedAccountsPanel } from "./admin/UnassignedAccountsPanel";
 import { Feedback, Field, fieldClass, selectClass } from "./admin/shared";
 
 export function AdminWorkspace({
@@ -32,6 +32,8 @@ export function AdminWorkspace({
     groups,
     scoringTrend,
     canManageMentorsAndGroups,
+    currentProfileId,
+    currentUserId,
 }: {
     accounts: Account[];
     mentors: Person[];
@@ -40,10 +42,11 @@ export function AdminWorkspace({
     groups: Group[];
     scoringTrend: ScoringDay[];
     canManageMentorsAndGroups: boolean;
+    currentProfileId?: number;
+    currentUserId?: string;
 }) {
     const [activeTab, setActiveTab] = useState<RoleTab>("students");
     const [mode, setMode] = useState<"existing" | "reserve">("existing");
-    const [directoryView, setDirectoryView] = useState<DirectoryView>("roster");
     const [rosterStatus, setRosterStatus] = useState<"active" | "inactive">("active");
     const [search, setSearch] = useState("");
     const [accountSearch, setAccountSearch] = useState("");
@@ -109,16 +112,27 @@ export function AdminWorkspace({
         [account.name, account.email].some((value) => value.toLowerCase().includes(normalizedSearch)),
     );
     const selectedAccount = accounts.find((account) => account.id === selectedUserId);
-    const directoryRecordCount = directoryView === "accounts"
-        ? filteredDirectoryAccounts.length
-        : activeTab === "groups"
-            ? filteredGroups.length
-            : filteredPeople.length;
-    const directoryTotalCount = directoryView === "accounts"
-        ? accounts.length
-        : activeTab === "groups"
-            ? groups.length
-            : people.filter((person) => person.status === rosterStatus).length;
+    const directoryRecordCount = activeTab === "groups" ? filteredGroups.length : filteredPeople.length;
+    const directoryTotalCount = activeTab === "groups"
+        ? groups.length
+        : people.filter((person) => person.status === rosterStatus).length;
+
+    const tabCount = (tab: RoleTab) => {
+        switch (tab) {
+            case "students":
+                return students.length;
+            case "assistants":
+                return assistants.length;
+            case "mentors":
+                return mentors.length;
+            case "groups":
+                return groups.length;
+            case "unassigned":
+                return accounts.length;
+        }
+    };
+
+    const visibleTabs = tabIds.filter((tab) => canManageMentorsAndGroups || (tab !== "mentors" && tab !== "groups"));
 
     return (
         <div className="space-y-7 pb-12">
@@ -143,38 +157,57 @@ export function AdminWorkspace({
                 ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line">
-                <div className="flex max-w-full gap-1 overflow-x-auto" role="tablist" aria-label={t("admin.tabs.ariaLabel")}>
-                    {tabIds.filter((tab) => canManageMentorsAndGroups || (tab !== "mentors" && tab !== "groups")).map((tab) => (
-                        <button
-                            key={tab}
-                            type="button"
-                            role="tab"
-                            aria-selected={activeTab === tab}
-                            onClick={() => {
-                                if (tab !== activeTab) {
-                                    setSelectedUserId("");
-                                    setAccountSearch("");
-                                }
-                                setActiveTab(tab);
-                                setSearch("");
-                                setAssistantGroupSearch("");
-                            }}
-                            className={`whitespace-nowrap border-b-2 px-3 py-3 text-sm transition ${activeTab === tab ? "border-lime-400 text-accent" : "border-transparent text-faint hover:text-ink"}`}
-                        >
-                            {t(tabConfig[tab].labelKey)}
-                        </button>
-                    ))}
+            <div className="flex flex-col gap-3 border-b border-line pb-2 sm:flex-row sm:items-center sm:justify-between sm:pb-0">
+                <div className="flex max-w-full gap-1 overflow-x-auto scrollbar-none" role="tablist" aria-label={t("admin.tabs.ariaLabel")}>
+                    {visibleTabs.map((tab) => {
+                        const isActive = activeTab === tab;
+                        const count = tabCount(tab);
+                        return (
+                            <button
+                                key={tab}
+                                type="button"
+                                role="tab"
+                                aria-selected={isActive}
+                                onClick={() => {
+                                    if (tab !== activeTab) {
+                                        setSelectedUserId("");
+                                        setAccountSearch("");
+                                    }
+                                    setActiveTab(tab);
+                                    setSearch("");
+                                    setAssistantGroupSearch("");
+                                }}
+                                className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition ${
+                                    isActive
+                                        ? "border-accent text-accent"
+                                        : "border-transparent text-faint hover:text-ink"
+                                }`}
+                            >
+                                <span>{t(tabConfig[tab].labelKey)}</span>
+                                <span
+                                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                                        isActive
+                                            ? "bg-accent/15 text-accent"
+                                            : tab === "unassigned" && count > 0
+                                              ? "bg-amber-400/15 text-amber-200"
+                                              : "bg-surface-2 text-faint"
+                                    }`}
+                                >
+                                    {count}
+                                </span>
+                            </button>
+                        );
+                    })}
                 </div>
-                <div className="relative mb-2 flex w-full items-center sm:w-64">
+                <div className="relative flex w-full items-center sm:mb-2 sm:w-72">
                     <FiSearch aria-hidden="true" className="pointer-events-none absolute left-3 text-faint" />
                     <input
                         type="search"
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
-                        placeholder={directoryView === "accounts" ? t("admin.search.accountsPlaceholder") : t(tabConfig[activeTab].searchPlaceholderKey)}
-                        aria-label={directoryView === "accounts" ? t("admin.search.accountsAria") : t(tabConfig[activeTab].searchAriaKey)}
-                        className={`${fieldClass} pl-9 ${search ? "pr-9" : ""}`}
+                        placeholder={t(tabConfig[activeTab].searchPlaceholderKey)}
+                        aria-label={t(tabConfig[activeTab].searchAriaKey)}
+                        className={`field h-10 pl-9 ${search ? "pr-9" : ""}`}
                     />
                     {search && (
                         <button
@@ -189,108 +222,117 @@ export function AdminWorkspace({
                 </div>
             </div>
 
-            <div className="grid items-start gap-6 lg:grid-cols-[minmax(270px,0.78fr)_minmax(0,1.35fr)]">
-                <section className="rounded-lg border border-line bg-canvas/65 p-4 sm:p-5">
-                    {currentRole ? (
-                        <>
-                            <div className="mb-5 flex items-start justify-between gap-3">
-                                <div>
-                                    <h2 className="text-base font-semibold text-ink">{t(roleConfig[currentRole].headingKey)}</h2>
-                                    <p className="mt-1 text-xs leading-5 text-faint">{t("admin.assign.description")}</p>
+            {activeTab === "unassigned" ? (
+                <UnassignedAccountsPanel
+                    accounts={filteredDirectoryAccounts}
+                    totalCount={accounts.length}
+                    groups={groups}
+                    canManageMentorsAndGroups={canManageMentorsAndGroups}
+                    currentUserId={currentUserId}
+                    searchQuery={search}
+                />
+            ) : (
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(290px,0.78fr)_minmax(0,1.35fr)]">
+                    <section className="panel p-4 sm:p-5 lg:sticky lg:top-6">
+                        {currentRole ? (
+                            <>
+                                <div className="mb-4 flex items-start justify-between gap-3">
+                                    <div>
+                                        <h2 className="text-base font-semibold text-ink">{t(roleConfig[currentRole].headingKey)}</h2>
+                                        <p className="mt-1 text-xs leading-5 text-faint">{t("admin.assign.description")}</p>
+                                    </div>
+                                    <span className="grid size-8 shrink-0 place-items-center rounded-xl border border-accent/15 bg-accent/5 text-accent">
+                                        <FiUsers aria-hidden="true" className="size-4" />
+                                    </span>
                                 </div>
-                                <FiUsers aria-hidden="true" className="mt-0.5 shrink-0 text-accent" />
-                            </div>
 
-                            <div className="mb-5 grid grid-cols-2 rounded-md border border-line p-1" aria-label={t("admin.assign.method")}>
-                                <button type="button" onClick={() => setMode("existing")} className={`rounded px-2 py-2 text-xs font-medium transition ${mode === "existing" ? "bg-line text-ink" : "text-faint hover:text-ink"}`}>
-                                    {t("admin.assign.linkAccount")}
-                                </button>
-                                <button type="button" onClick={() => setMode("reserve")} className={`rounded px-2 py-2 text-xs font-medium transition ${mode === "reserve" ? "bg-line text-ink" : "text-faint hover:text-ink"}`}>
-                                    {t("admin.assign.reserveProfile")}
-                                </button>
-                            </div>
+                                <div className="mb-4 grid grid-cols-2 rounded-lg border border-line bg-canvas p-1" aria-label={t("admin.assign.method")}>
+                                    <button type="button" onClick={() => setMode("existing")} className={`rounded-md px-2 py-2 text-xs font-medium transition ${mode === "existing" ? "bg-surface-2 text-ink shadow-xs" : "text-faint hover:text-ink"}`}>
+                                        {t("admin.assign.linkAccount")}
+                                    </button>
+                                    <button type="button" onClick={() => setMode("reserve")} className={`rounded-md px-2 py-2 text-xs font-medium transition ${mode === "reserve" ? "bg-surface-2 text-ink shadow-xs" : "text-faint hover:text-ink"}`}>
+                                        {t("admin.assign.reserveProfile")}
+                                    </button>
+                                </div>
 
-                            <form action={roleAction} className="space-y-4">
-                                <input type="hidden" name="role" value={currentRole} />
-                                <input type="hidden" name="mode" value={mode} />
-                                {mode === "existing" ? (
-                                    <div key="existing-account-fields">
-                                        <Field label={t("admin.assign.findAnonymousAccount")}>
-                                            <span className="relative block">
-                                            <input
-                                                type="search"
-                                                value={accountSearch}
-                                                onChange={(event) => setAccountSearch(event.target.value)}
-                                                placeholder={t("admin.assign.nameOrEmail")}
-                                                className={`${fieldClass} ${accountSearch ? "pr-10" : ""}`}
-                                            />
-                                                {accountSearch && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setAccountSearch("")}
-                                                        aria-label={t("admin.search.clear")}
-                                                        className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-faint transition hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
-                                                    >
-                                                        <FiX aria-hidden="true" className="size-4" />
-                                                    </button>
-                                                )}
-                                            </span>
-                                        </Field>
-                                        <input type="hidden" name="userId" value={selectedUserId} />
-                                        {selectedAccount ? (
-                                            <div className="flex items-center justify-between gap-3 rounded-md border border-accent/30 bg-accent/5 px-3 py-2.5">
-                                                <div className="min-w-0">
-                                                    <p className="truncate text-sm font-medium text-ink">{selectedAccount.name}</p>
-                                                    <p className="truncate text-xs text-faint">{selectedAccount.email}</p>
+                                <form action={roleAction} className="space-y-4">
+                                    <input type="hidden" name="role" value={currentRole} />
+                                    <input type="hidden" name="mode" value={mode} />
+                                    {mode === "existing" ? (
+                                        <div key="existing-account-fields" className="space-y-2">
+                                            <Field label={t("admin.assign.findAnonymousAccount")}>
+                                                <span className="relative mt-1.5 block">
+                                                    <input
+                                                        type="search"
+                                                        value={accountSearch}
+                                                        onChange={(event) => setAccountSearch(event.target.value)}
+                                                        placeholder={t("admin.assign.nameOrEmail")}
+                                                        className={`field ${accountSearch ? "pr-10" : ""}`}
+                                                    />
+                                                    {accountSearch && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setAccountSearch("")}
+                                                            aria-label={t("admin.search.clear")}
+                                                            className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-faint transition hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+                                                        >
+                                                            <FiX aria-hidden="true" className="size-4" />
+                                                        </button>
+                                                    )}
+                                                </span>
+                                            </Field>
+                                            <input type="hidden" name="userId" value={selectedUserId} />
+                                            {selectedAccount ? (
+                                                <div className="flex items-center justify-between gap-3 rounded-lg border border-accent/35 bg-accent/10 px-3 py-2.5">
+                                                    <div className="min-w-0">
+                                                        <p className="truncate text-sm font-medium text-ink">{selectedAccount.name}</p>
+                                                        <p className="truncate text-xs text-faint">{selectedAccount.email}</p>
+                                                    </div>
+                                                    <button type="button" onClick={() => setSelectedUserId("")} className="shrink-0 text-xs font-medium text-muted transition hover:text-ink">{t("admin.common.change")}</button>
                                                 </div>
-                                                <button type="button" onClick={() => setSelectedUserId("")} className="shrink-0 text-xs text-muted transition hover:text-ink">{t("admin.common.change")}</button>
-                                            </div>
-                                        ) : (
-                                            <div className="max-h-52 space-y-1 overflow-y-auto">
-                                                {filteredAccounts.slice(0, 6).map((account) => (
-                                                    <button key={account.id} type="button" onClick={() => setSelectedUserId(account.id)} className="flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left transition hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70">
-                                                        <span className="min-w-0">
-                                                            <span className="block truncate text-sm text-ink">{account.name}</span>
-                                                            <span className="block truncate text-xs text-faint">{account.email}</span>
-                                                        </span>
-                                                        <span className="shrink-0 text-xs font-medium text-accent">{t("admin.common.select")}</span>
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-                                        {filteredAccounts.length === 0 && (
-                                            <p className="text-xs text-faint">{t("admin.assign.noAnonymousAccounts")}</p>
-                                        )}
-                                        {filteredAccounts.length > 0 && !selectedAccount && (
-                                            <p aria-live="polite" className="mt-1 text-xs text-faint">
-                                                {t("admin.assign.matchCount", { count: filteredAccounts.length })}
-                                            </p>
-                                        )}
-                                        {filteredAccounts.length > 6 && !selectedAccount && (
-                                            <p className="text-xs text-faint">{t("admin.assign.showingMatches")}</p>
-                                        )}
-                                    </div>
-                                ) : (
-                                    <div key="reserved-profile-fields">
-                                        <Field label={t("admin.assign.fullName")}>
-                                            <input name="name" required minLength={2} autoComplete="name" placeholder={t("admin.assign.fullNamePlaceholder")} className={fieldClass} />
-                                        </Field>
-                                        <Field label={t("admin.assign.emailForSignupMatching")}>
-                                            <input name="email" type="email" required autoComplete="email" placeholder={t("admin.assign.emailPlaceholder")} className={fieldClass} />
-                                        </Field>
-                                    </div>
-                                )}
+                                            ) : (
+                                                <div className="max-h-52 space-y-1 overflow-y-auto rounded-lg border border-line/70 bg-canvas/50 p-1">
+                                                    {filteredAccounts.slice(0, 6).map((account) => (
+                                                        <button key={account.id} type="button" onClick={() => setSelectedUserId(account.id)} className="flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left transition hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70">
+                                                            <span className="min-w-0">
+                                                                <span className="block truncate text-sm text-ink">{account.name}</span>
+                                                                <span className="block truncate text-xs text-faint">{account.email}</span>
+                                                            </span>
+                                                            <span className="shrink-0 text-xs font-medium text-accent">{t("admin.common.select")}</span>
+                                                        </button>
+                                                    ))}
+                                                    {filteredAccounts.length === 0 && (
+                                                        <p className="px-2.5 py-3 text-xs text-faint">{t("admin.assign.noAnonymousAccounts")}</p>
+                                                    )}
+                                                </div>
+                                            )}
+                                            {filteredAccounts.length > 0 && !selectedAccount && (
+                                                <p aria-live="polite" className="text-xs text-faint">
+                                                    {t("admin.assign.matchCount", { count: filteredAccounts.length })}
+                                                    {filteredAccounts.length > 6 ? ` · ${t("admin.assign.showingMatches")}` : ""}
+                                                </p>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div key="reserved-profile-fields" className="space-y-3">
+                                            <Field label={t("admin.assign.fullName")}>
+                                                <input name="name" required minLength={2} autoComplete="name" placeholder={t("admin.assign.fullNamePlaceholder")} className={fieldClass} />
+                                            </Field>
+                                            <Field label={t("admin.assign.emailForSignupMatching")}>
+                                                <input name="email" type="email" required autoComplete="email" placeholder={t("admin.assign.emailPlaceholder")} className={fieldClass} />
+                                            </Field>
+                                        </div>
+                                    )}
 
-                                {currentRole === "student" && (
-                                    <Field label={t("admin.assign.groupOptional")}>
-                                        <select name="groupId" defaultValue="" className={selectClass}>
-                                            <option value="">{t("admin.assign.noGroupYet")}</option>
-                                            {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-                                        </select>
-                                    </Field>
-                                )}
-                                {canManageMentorsAndGroups && currentRole === "assistant" && (
-                                    <>
+                                    {currentRole === "student" && (
+                                        <Field label={t("admin.assign.groupOptional")}>
+                                            <select name="groupId" defaultValue="" className={selectClass}>
+                                                <option value="">{t("admin.assign.noGroupYet")}</option>
+                                                {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+                                            </select>
+                                        </Field>
+                                    )}
+                                    {canManageMentorsAndGroups && currentRole === "assistant" && (
                                         <fieldset>
                                             <legend className="text-xs font-medium text-muted">{t("admin.assign.groupsOptional")}</legend>
                                             <input type="hidden" name="groupIds" value="" />
@@ -304,7 +346,7 @@ export function AdminWorkspace({
                                                     className={fieldClass}
                                                 />
                                             )}
-                                            <div className="mt-1.5 max-h-32 space-y-1 overflow-y-auto rounded-md border border-line bg-canvas p-2">
+                                            <div className="mt-1.5 max-h-32 space-y-1 overflow-y-auto rounded-lg border border-line bg-canvas p-2">
                                                 {groups.map((group) => (
                                                     <label key={group.id} hidden={!matchingAssistantGroupIds.has(group.id)} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-muted hover:bg-surface">
                                                         <input type="checkbox" name="groupIds" value={group.id} className="accent-lime-300" />
@@ -315,140 +357,124 @@ export function AdminWorkspace({
                                                 {groups.length > 0 && matchingAssistantGroups.length === 0 && <p className="px-2 py-1 text-xs text-faint">{t("admin.common.noGroupsMatch")}</p>}
                                             </div>
                                         </fieldset>
-                                    </>
-                                )}
+                                    )}
 
-                                <button type="submit" disabled={rolePending || (mode === "existing" && (!selectedUserId || !selectedAccount))} className="btn btn-primary h-11 w-full">
-                                    {rolePending ? t("admin.common.saving") : <><FiPlus aria-hidden="true" /> {mode === "existing" ? t("admin.assign.assignRole") : t("admin.assign.reserveProfile")}</>}
-                                </button>
-                                <Feedback state={roleState} />
-                            </form>
-                        </>
-                    ) : (
-                        <>
-                            <div className="mb-5 flex items-start justify-between gap-3">
-                                <div>
-                                    <h2 className="text-base font-semibold text-ink">{t("admin.common.createGroup")}</h2>
-                                    <p className="mt-1 text-xs leading-5 text-faint">{t("admin.groupCreate.description")}</p>
+                                    <button type="submit" disabled={rolePending || (mode === "existing" && (!selectedUserId || !selectedAccount))} className="btn btn-primary h-11 w-full">
+                                        {rolePending ? t("admin.common.saving") : <><FiPlus aria-hidden="true" /> {mode === "existing" ? t("admin.assign.assignRole") : t("admin.assign.reserveProfile")}</>}
+                                    </button>
+                                    <Feedback state={roleState} />
+                                </form>
+                            </>
+                        ) : (
+                            <>
+                                <div className="mb-4 flex items-start justify-between gap-3">
+                                    <div>
+                                        <h2 className="text-base font-semibold text-ink">{t("admin.common.createGroup")}</h2>
+                                        <p className="mt-1 text-xs leading-5 text-faint">{t("admin.groupCreate.description")}</p>
+                                    </div>
+                                    <span className="grid size-8 shrink-0 place-items-center rounded-xl border border-accent/15 bg-accent/5 text-accent">
+                                        <FiLayers aria-hidden="true" className="size-4" />
+                                    </span>
                                 </div>
-                                <FiLayers aria-hidden="true" className="mt-0.5 shrink-0 text-accent" />
-                            </div>
-                            <form action={groupAction} className="space-y-4">
-                                <Field label={t("admin.common.groupName")}>
-                                    <input name="name" required minLength={2} placeholder={t("admin.groupCreate.groupNamePlaceholder")} className={fieldClass} />
-                                </Field>
-                                <Field label={t("admin.groupCreate.initialOwner")}>
-                                    <select name="mentorId" required defaultValue="" className={selectClass}>
-                                        <option value="" disabled>{t("admin.groupCreate.selectMentor")}</option>
-                                        {activeMentors.map((mentor) => <option key={mentor.id} value={mentor.id}>{mentor.name || t("admin.common.unnamedMentor")}</option>)}
-                                    </select>
-                                </Field>
-                                <fieldset className="min-w-0">
-                                    <legend className="text-xs font-medium text-muted">{t("admin.groupCreate.access")}</legend>
-                                    <div className="mt-1.5 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("admin.groupCreate.access")}>
-                                        <label className="group/access relative flex min-h-14 cursor-pointer items-center gap-3 rounded-md border border-line bg-canvas px-3 transition duration-200 hover:border-accent/40 has-checked:border-accent/70 has-checked:bg-accent/7 has-checked:text-lime-200">
-                                            <input className="peer sr-only" type="radio" name="accessMode" value="free" defaultChecked />
-                                            <FiUnlock aria-hidden="true" className="shrink-0 text-lg text-faint transition-transform duration-300 group-hover/access:-rotate-12 peer-checked:scale-110 peer-checked:text-accent" />
-                                            <span className="min-w-0">
-                                                <span className="block text-sm font-medium text-ink">{t("admin.common.free")}</span>
-                                                <span className="block text-[11px] text-faint">{t("admin.groupCreate.openAccess")}</span>
-                                            </span>
-                                            <span className="pointer-events-none absolute inset-0 rounded-md ring-2 ring-transparent transition peer-focus-visible:ring-accent/70" />
-                                        </label>
-                                        <label className="group/access relative flex min-h-14 cursor-pointer items-center gap-3 rounded-md border border-line bg-canvas px-3 transition duration-200 hover:border-danger/40 has-checked:border-danger/70 has-checked:bg-danger/7">
-                                            <input className="peer sr-only" type="radio" name="accessMode" value="locked" />
-                                            <FiLock aria-hidden="true" className="shrink-0 text-lg text-faint transition-transform duration-300 group-hover/access:-rotate-12 peer-checked:scale-110 peer-checked:text-danger" />
-                                            <span className="min-w-0">
-                                                <span className="block text-sm font-medium text-ink">{t("admin.common.locked")}</span>
-                                                <span className="block text-[11px] text-faint">{t("admin.groupCreate.restrictedAccess")}</span>
-                                            </span>
-                                            <span className="pointer-events-none absolute inset-0 rounded-md ring-2 ring-transparent transition peer-focus-visible:ring-danger/70" />
-                                        </label>
-                                    </div>
-                                </fieldset>
-                                <button type="submit" disabled={groupPending || activeMentors.length === 0} className="btn btn-primary h-11 w-full">
-                                    {groupPending ? t("admin.common.creating") : <><FiPlus aria-hidden="true" /> {t("admin.common.createGroup")}</>}
-                                </button>
-                                {activeMentors.length === 0 && <p className="text-xs text-faint">{t("admin.groupCreate.noMentors")}</p>}
-                                <Feedback state={groupState} />
-                            </form>
-                        </>
-                    )}
-                </section>
-
-                <section aria-live="polite" className="min-w-0">
-                    <div className="mb-3 flex items-baseline justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                            <h2 className="truncate text-sm font-semibold text-ink">{directoryView === "roster" ? t(tabConfig[activeTab].labelKey) : t("admin.directory.unassignedAccounts")}</h2>
-                            <div className="flex shrink-0 items-center rounded border border-line p-0.5">
-                                <button type="button" onClick={() => { setDirectoryView("roster"); setRosterStatus("active"); setSearch(""); }} aria-pressed={directoryView === "roster"} className={`rounded px-2 py-1 text-[11px] transition ${directoryView === "roster" ? "bg-line text-ink" : "text-faint hover:text-ink"}`}>{t("admin.directory.roster")}</button>
-                                <button type="button" onClick={() => { setDirectoryView("accounts"); setSearch(""); }} aria-pressed={directoryView === "accounts"} className={`rounded px-2 py-1 text-[11px] transition ${directoryView === "accounts" ? "bg-line text-ink" : "text-faint hover:text-ink"}`}>{t("admin.directory.unassigned")}</button>
-                            </div>
-                        </div>
-                        <span className="text-xs tabular-nums text-faint">
-                            {normalizedSearch
-                                ? t("admin.directory.filteredRecords", { count: directoryRecordCount, total: directoryTotalCount })
-                                : t("admin.directory.records", { count: directoryRecordCount })}
-                        </span>
-                    </div>
-
-                    {directoryView === "accounts" ? (
-                        <div
-                            role="region"
-                            aria-label={t("admin.directory.unassignedAccounts")}
-                            tabIndex={0}
-                            className="max-h-[min(60vh,32rem)] divide-y divide-line overflow-y-auto overscroll-contain border-y border-line pr-1 focus-visible:ring-2 focus-visible:ring-accent/70"
-                        >
-                            {currentRole && (
-                                <p className="border-b border-line bg-canvas/50 px-3 py-2 text-xs text-faint">
-                                    {t(roleConfig[currentRole].instructionsKey)}
-                                </p>
-                            )}
-                            {!currentRole && <p className="border-b border-line bg-canvas/50 px-3 py-2 text-xs text-faint">{t("admin.assign.roleFirst")}</p>}
-                            {filteredDirectoryAccounts.map((account) => (
-                                <article key={account.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-                                    <div className="flex min-w-0 items-center gap-3">
-                                        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full border border-amber-300/20 bg-amber-300/5 text-[11px] font-semibold uppercase text-amber-200">
-                                            {account.name.slice(0, 1)}
-                                        </span>
-                                        <div className="min-w-0">
-                                            <h3 className="truncate text-sm font-medium text-ink">{account.name}</h3>
-                                            <p className="truncate text-xs text-faint">{account.email}</p>
+                                <form action={groupAction} className="space-y-4">
+                                    <Field label={t("admin.common.groupName")}>
+                                        <input name="name" required minLength={2} placeholder={t("admin.groupCreate.groupNamePlaceholder")} className={fieldClass} />
+                                    </Field>
+                                    <Field label={t("admin.groupCreate.initialOwner")}>
+                                        <select name="mentorId" required defaultValue="" className={selectClass}>
+                                            <option value="" disabled>{t("admin.groupCreate.selectMentor")}</option>
+                                            {activeMentors.map((mentor) => <option key={mentor.id} value={mentor.id}>{mentor.name || t("admin.common.unnamedMentor")}</option>)}
+                                        </select>
+                                    </Field>
+                                    <fieldset className="min-w-0">
+                                        <legend className="text-xs font-medium text-muted">{t("admin.groupCreate.access")}</legend>
+                                        <div className="mt-1.5 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("admin.groupCreate.access")}>
+                                            <label className="group/access relative flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-line bg-canvas px-3 transition duration-200 hover:border-accent/40 has-checked:border-accent/70 has-checked:bg-accent/10">
+                                                <input className="peer sr-only" type="radio" name="accessMode" value="free" defaultChecked />
+                                                <FiUnlock aria-hidden="true" className="shrink-0 text-lg text-faint transition-transform duration-300 group-hover/access:-rotate-12 peer-checked:scale-110 peer-checked:text-accent" />
+                                                <span className="min-w-0">
+                                                    <span className="block text-sm font-medium text-ink">{t("admin.common.free")}</span>
+                                                    <span className="block text-[11px] text-faint">{t("admin.groupCreate.openAccess")}</span>
+                                                </span>
+                                                <span className="pointer-events-none absolute inset-0 rounded-lg ring-2 ring-transparent transition peer-focus-visible:ring-accent/70" />
+                                            </label>
+                                            <label className="group/access relative flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-line bg-canvas px-3 transition duration-200 hover:border-danger/40 has-checked:border-danger/70 has-checked:bg-danger/10">
+                                                <input className="peer sr-only" type="radio" name="accessMode" value="locked" />
+                                                <FiLock aria-hidden="true" className="shrink-0 text-lg text-faint transition-transform duration-300 group-hover/access:-rotate-12 peer-checked:scale-110 peer-checked:text-danger" />
+                                                <span className="min-w-0">
+                                                    <span className="block text-sm font-medium text-ink">{t("admin.common.locked")}</span>
+                                                    <span className="block text-[11px] text-faint">{t("admin.groupCreate.restrictedAccess")}</span>
+                                                </span>
+                                                <span className="pointer-events-none absolute inset-0 rounded-lg ring-2 ring-transparent transition peer-focus-visible:ring-danger/70" />
+                                            </label>
                                         </div>
+                                    </fieldset>
+                                    <button type="submit" disabled={groupPending || activeMentors.length === 0} className="btn btn-primary h-11 w-full">
+                                        {groupPending ? t("admin.common.creating") : <><FiPlus aria-hidden="true" /> {t("admin.common.createGroup")}</>}
+                                    </button>
+                                    {activeMentors.length === 0 && <p className="text-xs text-faint">{t("admin.groupCreate.noMentors")}</p>}
+                                    <Feedback state={groupState} />
+                                </form>
+                            </>
+                        )}
+                    </section>
+
+                    <section aria-live="polite" className="panel min-w-0 p-4 sm:p-5">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex min-w-0 flex-wrap items-center gap-3">
+                                <h2 className="truncate text-base font-semibold text-ink">{t(tabConfig[activeTab].labelKey)}</h2>
+                                {activeTab !== "groups" && (
+                                    <div className="flex items-center rounded-lg border border-line bg-canvas p-0.5" role="group" aria-label={t("admin.directory.profileStatusFilter")}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setRosterStatus("active")}
+                                            aria-pressed={rosterStatus === "active"}
+                                            className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${rosterStatus === "active" ? "bg-surface-2 text-ink" : "text-faint hover:text-ink"}`}
+                                        >
+                                            {t("labels.status.active")} <span className="ml-0.5 tabular-nums opacity-75">{activePeopleCount}</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setRosterStatus("inactive")}
+                                            aria-pressed={rosterStatus === "inactive"}
+                                            className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${rosterStatus === "inactive" ? "bg-surface-2 text-ink" : "text-faint hover:text-ink"}`}
+                                        >
+                                            {t("labels.status.inactive")} <span className="ml-0.5 tabular-nums opacity-75">{inactivePeopleCount}</span>
+                                        </button>
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="rounded-sm bg-amber-300/10 px-2 py-1 text-[10px] font-medium text-amber-200">{t("admin.assign.notLinked")}</span>
-                                        {currentRole && <button type="button" onClick={() => { setMode("existing"); setSelectedUserId(account.id); setAccountSearch(account.email); }} className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${selectedUserId === account.id ? "border-accent/40 bg-accent/10 text-lime-200" : "border-line text-muted hover:border-accent/50 hover:text-lime-200"}`}>{selectedUserId === account.id ? t("admin.common.selected") : t(roleConfig[currentRole].useAsRoleKey)}</button>}
-                                    </div>
-                                </article>
-                            ))}
-                            {filteredDirectoryAccounts.length === 0 && <p className="py-8 text-sm text-faint">{t("admin.assign.noUnassignedAccounts")}</p>}
-                        </div>
-                    ) : activeTab === "groups" ? (
-                        <div
-                            role="region"
-                            aria-label={t(tabConfig.groups.labelKey)}
-                            tabIndex={0}
-                            className="max-h-[min(60vh,32rem)] divide-y divide-line overflow-y-auto overscroll-contain border-y border-line pr-1 focus-visible:ring-2 focus-visible:ring-accent/70"
-                        >
-                            {filteredGroups.map((group) => {
-                                const studentCount = students.filter((student) => student.status === "active" && student.groupId === group.id).length;
-                                const assistantCount = assistants.filter((assistant) => assistant.status === "active" && assistant.groupIds?.includes(group.id)).length;
-                                return <GroupOwnerEditor key={group.id} group={group} mentors={mentors} studentCount={studentCount} assistantCount={assistantCount} />;
-                            })}
-                            {filteredGroups.length === 0 && <p className="py-8 text-sm text-faint">{t(normalizedSearch ? "admin.directory.noGroupsMatchSearch" : "admin.directory.noGroupsFound")}</p>}
-                        </div>
-                    ) : (
-                        <>
-                            <div className="mb-2 flex gap-1" role="group" aria-label={t("admin.directory.profileStatusFilter")}>
-                                <button type="button" onClick={() => setRosterStatus("active")} aria-pressed={rosterStatus === "active"} className={`rounded px-2.5 py-1.5 text-xs transition ${rosterStatus === "active" ? "bg-line text-ink" : "text-faint hover:text-ink"}`}>{t("labels.status.active")} {activePeopleCount}</button>
-                                <button type="button" onClick={() => setRosterStatus("inactive")} aria-pressed={rosterStatus === "inactive"} className={`rounded px-2.5 py-1.5 text-xs transition ${rosterStatus === "inactive" ? "bg-line text-ink" : "text-faint hover:text-ink"}`}>{t("labels.status.inactive")} {inactivePeopleCount}</button>
+                                )}
                             </div>
+                            <span className="rounded-full border border-line bg-canvas px-2.5 py-1 text-xs tabular-nums text-muted">
+                                {normalizedSearch
+                                    ? t("admin.directory.filteredRecords", { count: directoryRecordCount, total: directoryTotalCount })
+                                    : t("admin.directory.records", { count: directoryRecordCount })}
+                            </span>
+                        </div>
+
+                        {activeTab === "groups" ? (
                             <div
                                 role="region"
-                                aria-label={t(rosterConfig[rosterStatus][activeTab].regionKey)}
+                                aria-label={t(tabConfig.groups.labelKey)}
                                 tabIndex={0}
-                                className="max-h-[min(60vh,32rem)] divide-y divide-line overflow-y-auto overscroll-contain border-y border-line pr-1 focus-visible:ring-2 focus-visible:ring-accent/70"
+                                className="max-h-[38rem] space-y-2.5 overflow-y-auto overscroll-contain pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+                            >
+                                {filteredGroups.map((group) => {
+                                    const studentCount = students.filter((student) => student.status === "active" && student.groupId === group.id).length;
+                                    const assistantCount = assistants.filter((assistant) => assistant.status === "active" && assistant.groupIds?.includes(group.id)).length;
+                                    return <GroupOwnerEditor key={group.id} group={group} mentors={mentors} studentCount={studentCount} assistantCount={assistantCount} />;
+                                })}
+                                {filteredGroups.length === 0 && (
+                                    <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-sm text-faint">
+                                        {t(normalizedSearch ? "admin.directory.noGroupsMatchSearch" : "admin.directory.noGroupsFound")}
+                                    </p>
+                                )}
+                            </div>
+                        ) : (
+                            <div
+                                role="region"
+                                aria-label={t(rosterConfig[rosterStatus][activeTab as "students" | "assistants" | "mentors"].regionKey)}
+                                tabIndex={0}
+                                className="max-h-[38rem] space-y-2.5 overflow-y-auto overscroll-contain pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
                             >
                                 {filteredPeople.map((person) => (
                                     <PersonActions
@@ -457,14 +483,19 @@ export function AdminWorkspace({
                                         role={personRole}
                                         groups={groups}
                                         canManageMentorsAndGroups={canManageMentorsAndGroups}
+                                        isSelf={currentProfileId !== undefined && person.profileId === currentProfileId}
                                     />
                                 ))}
-                                {filteredPeople.length === 0 && <p className="py-8 text-sm text-faint">{t(normalizedSearch ? "admin.directory.noPeopleMatchSearch" : rosterConfig[rosterStatus][activeTab].emptyKey)}</p>}
+                                {filteredPeople.length === 0 && (
+                                    <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-sm text-faint">
+                                        {t(normalizedSearch ? "admin.directory.noPeopleMatchSearch" : rosterConfig[rosterStatus][activeTab as "students" | "assistants" | "mentors"].emptyKey)}
+                                    </p>
+                                )}
                             </div>
-                        </>
-                    )}
-                </section>
-            </div>
+                        )}
+                    </section>
+                </div>
+            )}
 
             <section aria-labelledby="academy-insights-title" className="relative overflow-hidden rounded-3xl border border-line bg-linear-to-br from-surface/90 via-canvas to-surface/40 p-4 sm:p-6">
                 <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-32 size-80 rounded-full bg-accent/5 blur-3xl" />
@@ -543,11 +574,11 @@ export function AdminWorkspace({
                                 aria-label={t("admin.insights.trendAria", { summary: scoringTrend.map((day) => `${day.label}, ${day.total}`).join("; ") })}
                                 className="mt-5"
                             >
-                                <div className="relative h-36 rounded-xl border border-line/70 bg-linear-to-b from-surface/70 to-canvas/40 px-1">
+                                <div className="relative h-40 rounded-xl border border-line/70 bg-linear-to-b from-surface/70 to-canvas/40 px-1">
                                     <div className="absolute inset-x-2 top-1/2 border-t border-dashed border-neutral-700" />
                                     <div className="absolute inset-0 grid grid-cols-7 gap-1 px-1">
                                         {scoringTrend.map((day) => {
-                                            const magnitude = day.total === 0 ? 0 : Math.max(3, Math.abs(day.total) / maxAuraTotal * 38);
+                                            const magnitude = day.total === 0 ? 0 : Math.max(3, Math.abs(day.total) / maxAuraTotal * 33);
                                             return (
                                                 <span key={day.date} title={t("admin.insights.trendBarTitle", { date: day.label, total: day.total })} className="relative flex min-w-0 justify-center">
                                                     {magnitude > 0 && (
@@ -559,7 +590,11 @@ export function AdminWorkspace({
                                                             />
                                                             <span
                                                                 className={`absolute z-10 text-[9px] font-semibold tabular-nums ${day.total > 0 ? "text-lime-100" : "text-rose-200"}`}
-                                                                style={{ top: day.total > 0 ? `${Math.max(1, 50 - magnitude - 15)}%` : `${Math.min(89, 50 + magnitude + 2)}%` }}
+                                                                style={
+                                                                    day.total > 0
+                                                                        ? { bottom: `${50 + magnitude + 2}%` }
+                                                                        : { top: `${50 + magnitude + 2}%` }
+                                                                }
                                                             >
                                                                 {day.total}
                                                             </span>
@@ -579,7 +614,7 @@ export function AdminWorkspace({
                                     <span className="ml-auto">{t("admin.insights.zeroDaysNoBar")}</span>
                                 </div>
                             </div>
-                        ) : <p className="mt-5 flex h-36 items-center justify-center rounded-xl border border-dashed border-line px-4 text-center text-sm text-faint">{t("admin.insights.noRecentScores")}</p>}
+                        ) : <p className="mt-5 flex h-40 items-center justify-center rounded-xl border border-dashed border-line px-4 text-center text-sm text-faint">{t("admin.insights.noRecentScores")}</p>}
                     </figure>
                 </div>
             </section>

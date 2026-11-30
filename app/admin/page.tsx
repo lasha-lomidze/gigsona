@@ -194,6 +194,8 @@ export default async function AdminPage() {
                 groups={groupRows}
                 scoringTrend={scoringTrend}
                 canManageMentorsAndGroups={activeAdminProfile.role === "mentor"}
+                currentProfileId={activeAdminProfile.profileId ?? undefined}
+                currentUserId={activeAdminProfile.userId}
             />
         </>
     );

@@ -8,3 +8,7 @@ export {
     changeProfileRoleAction,
     setProfileStatusAction,
 } from "./role-actions";
+export {
+    bulkDeleteUnassignedUsersAction,
+    deleteUserOrProfileAction,
+} from "./user-actions";

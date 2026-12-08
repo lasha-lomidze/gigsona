@@ -52,7 +52,7 @@ export function ManageGridRows({
 
     return (
         <div className="mt-2 space-y-1">
-            {visibleStudentIndexes.map((studentIndex) => {
+            {visibleStudentIndexes.map((studentIndex, rowNumber) => {
                 const student = students[studentIndex];
                 if (!student) return null;
 
@@ -80,8 +80,14 @@ export function ManageGridRows({
                                 data-manage-selection-control="true"
                                 aria-pressed={rowSelected}
                                 onClick={() => onSelectStudent(studentIndex)}
-                                className="flex w-full flex-col rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                                className="flex w-full items-center gap-2.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                             >
+                                <span
+                                    aria-hidden="true"
+                                    className="w-6 shrink-0 text-right font-mono text-[11px] font-medium tabular-nums text-faint/70 transition-colors group-hover:text-accent/80"
+                                >
+                                    {rowNumber + 1}
+                                </span>
                                 <span className="truncate text-sm font-medium text-muted transition-colors group-hover:text-ink">
                                     {student.displayName || unnamedStudentLabel}
                                 </span>

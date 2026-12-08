@@ -1432,7 +1432,8 @@ export const Manage = ({ allStudents, allGroups, initialLessonDate, groupPrefere
                         <div className="min-w-162.5">
                             {/* Table Header */}
                             <div className="grid grid-cols-[minmax(150px,1.6fr)_repeat(6,minmax(68px,1fr))] items-center gap-2 border-b border-line px-1 pb-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-faint sm:gap-3">
-                                <div className="sticky left-0 z-20 bg-(--manage-grid-bg) pl-2">
+                                <div className="sticky left-0 z-20 flex items-center gap-2.5 bg-(--manage-grid-bg) pl-2">
+                                    <span aria-hidden="true" className="w-6 shrink-0 text-right">#</span>
                                     <span>{t('manage.table.student')}</span>
                                 </div>
                                 {categories.map((cat, categoryIndex) => {
@@ -1853,7 +1854,8 @@ export const Manage = ({ allStudents, allGroups, initialLessonDate, groupPrefere
                                 <div className="min-w-162.5">
                                     {/* Zen table header */}
                                     <div className="grid grid-cols-[minmax(150px,1.6fr)_repeat(6,minmax(68px,1fr))] items-center gap-2 border-b border-line px-1 pb-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-faint sm:gap-3">
-                                        <div className="sticky left-0 z-20 bg-canvas pl-2">
+                                        <div className="sticky left-0 z-20 flex items-center gap-2.5 bg-canvas pl-2">
+                                            <span aria-hidden="true" className="w-6 shrink-0 text-right">#</span>
                                             <span>{t('manage.table.student')}</span>
                                         </div>
                                         {categories.map((cat, categoryIndex) => {

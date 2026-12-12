@@ -264,6 +264,7 @@ export const Manage = ({ allStudents, allGroups, initialLessonDate, groupPrefere
             return attendanceAura > 0;
         });
     }, [visibleStudentIndexes, auraMap, attendanceCategoryIndex]);
+    const isHideAbsentDisabled = !hideAbsent && attendingStudentIndexes.length === 0;
     const selectedCellCount = selectionMap.filter((state, flatIndex) =>
         state === 'selected' && !isStudentHidden(Math.floor(flatIndex / categories.length)),
     ).length;
@@ -1246,6 +1247,7 @@ export const Manage = ({ allStudents, allGroups, initialLessonDate, groupPrefere
 
     const toggleHideAbsent = () => {
         const nextHideAbsent = !hideAbsent;
+        if (nextHideAbsent && attendingStudentIndexes.length === 0) return;
         if (nextHideAbsent && saveState !== 'loading' && saveState !== 'error') {
             const nextSelection = [...selectionMapRef.current];
             let changed = false;
@@ -1635,10 +1637,11 @@ export const Manage = ({ allStudents, allGroups, initialLessonDate, groupPrefere
                         <button
                             type="button"
                             onClick={toggleHideAbsent}
+                            disabled={isHideAbsentDisabled}
                             aria-label={hideAbsent ? t('manage.grid.absent.ariaShow') : t('manage.grid.absent.ariaHide')}
                             aria-pressed={hideAbsent}
                             title={hideAbsent ? t('manage.grid.absent.titleShow') : t('manage.grid.absent.titleHide')}
-                            className={`btn btn-secondary btn-sm px-2 ${hideAbsent ? 'border-accent/60 bg-accent/10 text-lime-200' : 'text-muted hover:border-accent/60 hover:text-lime-200'}`}
+                            className={`btn btn-secondary btn-sm px-2 ${hideAbsent ? 'border-accent/60 bg-accent/10 text-lime-200' : 'text-muted hover:border-accent/60 hover:text-lime-200 disabled:hover:border-line disabled:hover:text-muted'}`}
                         >
                             {hideAbsent
                                 ? <FiEyeOff aria-hidden="true" className="size-4" />
@@ -1808,10 +1811,11 @@ export const Manage = ({ allStudents, allGroups, initialLessonDate, groupPrefere
                         <button
                             type="button"
                             onClick={toggleHideAbsent}
+                            disabled={isHideAbsentDisabled}
                             aria-label={hideAbsent ? t('manage.grid.absent.ariaShow') : t('manage.grid.absent.ariaHide')}
                             aria-pressed={hideAbsent}
                             title={hideAbsent ? t('manage.grid.absent.titleShow') : t('manage.grid.absent.titleHide')}
-                            className={`btn btn-secondary btn-sm shrink-0 px-2 ${hideAbsent ? 'border-accent/60 bg-accent/10 text-lime-200' : 'text-muted hover:border-accent/60 hover:text-lime-200'}`}
+                            className={`btn btn-secondary btn-sm shrink-0 px-2 ${hideAbsent ? 'border-accent/60 bg-accent/10 text-lime-200' : 'text-muted hover:border-accent/60 hover:text-lime-200 disabled:hover:border-line disabled:hover:text-muted'}`}
                         >
                             {hideAbsent
                                 ? <FiEyeOff aria-hidden="true" className="size-4" />

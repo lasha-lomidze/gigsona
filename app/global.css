@@ -311,6 +311,60 @@ html.light {
     }
   }
 
+  @keyframes badge-sheen {
+    0%, 15% {
+      transform: translateX(-140%) skewX(-22deg);
+      opacity: 0;
+    }
+    25% {
+      opacity: 0.9;
+    }
+    55% {
+      transform: translateX(220%) skewX(-22deg);
+      opacity: 0;
+    }
+    100% {
+      transform: translateX(220%) skewX(-22deg);
+      opacity: 0;
+    }
+  }
+
+  @keyframes badge-float {
+    0%, 100% {
+      transform: translateY(0px) rotate(0deg);
+    }
+    50% {
+      transform: translateY(-1.5px) rotate(-4deg);
+    }
+  }
+
+  @keyframes badge-sparkle {
+    0%, 100% {
+      transform: scale(0.75) rotate(0deg);
+      opacity: 0.45;
+    }
+    50% {
+      transform: scale(1.15) rotate(18deg);
+      opacity: 1;
+    }
+  }
+
+  .animate-badge-sheen {
+    animation: badge-sheen 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .animate-badge-sheen-delayed {
+    animation: badge-sheen 5.4s cubic-bezier(0.22, 1, 0.36, 1) 1.4s infinite;
+  }
+
+  .animate-badge-float {
+    animation: badge-float 3s ease-in-out infinite;
+  }
+
+  .animate-badge-sparkle {
+    animation: badge-sparkle 2.4s ease-in-out infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .skeleton::after {
       animation: none;

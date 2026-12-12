@@ -44,7 +44,7 @@ export function LeaderboardClient({ initialData, defaultTab, currentProfile }: L
     const searchInputId = useId();
 
     const [activeTab, setActiveTab] = useState<string>(defaultTab);
-    const [scorePeriod, setScorePeriod] = useState<ScorePeriod>("all-time");
+    const [scorePeriod, setScorePeriod] = useState<ScorePeriod>("month");
     const [searchQuery, setSearchQuery] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
     const [highlightedProfileId, setHighlightedProfileId] = useState<number | null>(null);
@@ -333,35 +333,33 @@ export function LeaderboardClient({ initialData, defaultTab, currentProfile }: L
                             >
                                 <button
                                     type="button"
-                                    aria-pressed={!isCurrentMonth}
-                                    onClick={() => {
-                                        setScorePeriod("all-time");
-                                        setCurrentPage(1);
-                                    }}
-                                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
-                                        !isCurrentMonth
-                                            ? "border border-accent/50 bg-accent/15 text-lime-200 shadow-[0_0_12px_rgba(163,230,53,0.12)]"
-                                            : "border border-transparent text-faint hover:text-ink"
-                                    }`}
-                                >
-                                    <FiTrendingUp aria-hidden="true" className="size-3.5" />
-                                    {t("leaderboard.period.allTime")}
-                                </button>
-                                <button
-                                    type="button"
                                     aria-pressed={isCurrentMonth}
                                     onClick={() => {
                                         setScorePeriod("month");
                                         setCurrentPage(1);
                                     }}
-                                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
-                                        isCurrentMonth
-                                            ? "border border-accent/50 bg-accent/15 text-lime-200 shadow-[0_0_12px_rgba(163,230,53,0.12)]"
-                                            : "border border-transparent text-faint hover:text-ink"
-                                    }`}
+                                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors ${isCurrentMonth
+                                        ? "border border-accent/50 bg-accent/15 text-lime-200 shadow-[0_0_12px_rgba(163,230,53,0.12)]"
+                                        : "border border-transparent text-faint hover:text-ink"
+                                        }`}
                                 >
                                     <FiCalendar aria-hidden="true" className="size-3.5" />
                                     {t("leaderboard.period.thisMonth")}
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-pressed={!isCurrentMonth}
+                                    onClick={() => {
+                                        setScorePeriod("all-time");
+                                        setCurrentPage(1);
+                                    }}
+                                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors ${!isCurrentMonth
+                                        ? "border border-accent/50 bg-accent/15 text-lime-200 shadow-[0_0_12px_rgba(163,230,53,0.12)]"
+                                        : "border border-transparent text-faint hover:text-ink"
+                                        }`}
+                                >
+                                    <FiTrendingUp aria-hidden="true" className="size-3.5" />
+                                    {t("leaderboard.period.allTime")}
                                 </button>
                             </div>
                         </div>

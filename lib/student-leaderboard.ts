@@ -8,31 +8,62 @@ type RankRow = {
 };
 
 export async function getStudentLeaderboardRanks(profileId: number): Promise<StudentLeaderboardRanks | null> {
+    const now = new Date();
+    const currentMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+        .toISOString()
+        .slice(0, 10);
+    const nextMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+        .toISOString()
+        .slice(0, 10);
+
     const result = await db.execute(sql`
-        WITH student_leaderboard AS (
-            SELECT s.profile_id, s.group_id, COALESCE(t.total_aura, 0) AS total_aura
-            FROM students s
-            INNER JOIN profiles p ON p.id = s.profile_id AND p.role = 'student'
-            LEFT JOIN student_aura_totals_ready t ON t.student_id = s.id
+        WITH current_month_scores AS (
+            SELECT
+                student_id,
+                SUM(aura)::int AS month_aura,
+                COUNT(DISTINCT lesson_date)::int AS month_active_days
+            FROM (
+                SELECT DISTINCT ON (student_id, lesson_date, category)
+                    student_id,
+                    lesson_date,
+                    new_aura AS aura
+                FROM daily_aura_changes
+                WHERE lesson_date >= ${currentMonthStart}::date
+                    AND lesson_date < ${nextMonthStart}::date
+                ORDER BY student_id, lesson_date, category, id DESC
+            ) AS daily_scores
+            GROUP BY student_id
         ),
-        target AS (
-            SELECT profile_id, group_id, total_aura
+        student_leaderboard AS (
+            SELECT
+                s.profile_id,
+                s.group_id,
+                s.id AS student_id,
+                COALESCE(m.month_aura, 0) AS month_aura,
+                COALESCE(m.month_active_days, 0) AS month_active_days
+            FROM students s
+            INNER JOIN profiles p ON p.id = s.profile_id AND p.role = 'student' AND p.status = 'active'
+            LEFT JOIN current_month_scores m ON m.student_id = s.id
+            WHERE s.status = 'active'
+        ),
+        ranked_students AS (
+            SELECT
+                profile_id,
+                group_id,
+                ROW_NUMBER() OVER (
+                    ORDER BY month_aura DESC, month_active_days DESC, student_id ASC
+                )::int AS global_rank,
+                CASE WHEN group_id IS NULL THEN NULL ELSE
+                    ROW_NUMBER() OVER (
+                        PARTITION BY group_id
+                        ORDER BY month_aura DESC, month_active_days DESC, student_id ASC
+                    )::int
+                END AS group_rank
             FROM student_leaderboard
-            WHERE profile_id = ${profileId}
         )
-        SELECT
-            (
-                SELECT COUNT(*) + 1
-                FROM student_leaderboard competitor
-                WHERE competitor.total_aura > target.total_aura
-            )::int AS global_rank,
-            CASE WHEN target.group_id IS NULL THEN NULL ELSE (
-                SELECT COUNT(*) + 1
-                FROM student_leaderboard competitor
-                WHERE competitor.group_id = target.group_id
-                    AND competitor.total_aura > target.total_aura
-            )::int END AS group_rank
-        FROM target
+        SELECT global_rank, group_rank
+        FROM ranked_students
+        WHERE profile_id = ${profileId}
     `);
 
     const row = result.rows[0] as RankRow | undefined;

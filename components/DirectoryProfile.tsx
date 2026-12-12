@@ -11,6 +11,7 @@ import { categoryLabelKey, type ProfileAuraStats, type StudentLeaderboardRanks }
 import { getAvatarById } from "@/lib/avatars";
 import { roleChip, statusChip } from "@/lib/ui";
 import { StudentProfileHighlights } from "@/components/StudentProfileHighlights";
+import { StudentRankBadges } from "@/components/StudentRankBadges";
 import type { ProfileStatus, Role } from "@/types/types";
 import { FiArrowLeft, FiArrowUpRight, FiLayers, FiUsers } from "react-icons/fi";
 
@@ -100,10 +101,12 @@ export function DirectoryProfile({
                     <h2 className="mt-1 wrap-break-word text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">{name}</h2>
                     {bio ? <p className="mt-1 wrap-anywhere text-sm leading-5 text-muted">{bio}</p> : null}
                     <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                        <span className={`rounded-lg border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${roleChip[role]}`}>{t(ROLE_LABEL_KEYS[role])}</span>
-                        <span className={`rounded-lg border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${statusChip[status]}`}>
+                        <span className={`inline-flex items-center rounded-full border px-2.5 py-[5px] text-[10px] font-semibold uppercase leading-none tracking-wider shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${roleChip[role]}`}>{t(ROLE_LABEL_KEYS[role])}</span>
+                        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[5px] text-[10px] font-semibold uppercase leading-none tracking-wider shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${statusChip[status]}`}>
+                            <span aria-hidden="true" className="size-1.5 rounded-full bg-current opacity-85" />
                             {status === "unassigned" ? t("search.profile.noProfile") : t(STATUS_LABEL_KEYS[status])}
                         </span>
+                        {role === "student" && <StudentRankBadges ranks={studentRanks} />}
                     </div>
                 </div>
                 {auraStats && <TotalAuraBadge total={auraStats.totalAura} label={auraStats.kind === "student" ? t("search.profile.totalAura") : t("search.profile.groupAura")} />}

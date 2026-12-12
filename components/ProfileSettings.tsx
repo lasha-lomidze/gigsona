@@ -11,8 +11,9 @@ import { categoryLabelKey, type ProfileAuraStats, type StudentLeaderboardRanks }
 import { AuraInsights, TotalAuraBadge } from "@/components/AuraInsights";
 import { CategoryRadar, TrendBars } from "@/components/AuraCharts";
 import type { ProfileStatus, Role } from "@/types/types";
-import { roleChip } from "@/lib/ui";
+import { roleChip, statusChip } from "@/lib/ui";
 import { StudentProfileHighlights } from "@/components/StudentProfileHighlights";
+import { StudentRankBadges } from "@/components/StudentRankBadges";
 
 type ProfileState = { status: "idle" | "success" | "error"; message: string; savedName?: string; savedAvatarId?: string | null; savedBio?: string };
 const initialState: ProfileState = { status: "idle", message: "" };
@@ -130,8 +131,12 @@ export function ProfileSettings({
                     <h2 className="mt-1 truncate text-2xl font-semibold text-ink">{resolvedName}</h2>
                     {bio.trim() ? <p className="mt-1 line-clamp-2 text-sm text-muted">{bio}</p> : <p className="mt-1 truncate text-sm text-faint">{email}</p>}
                     <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                        <span className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${roleChip[role]}`}>{t(ROLE_LABEL_KEYS[role])}</span>
-                        <span className={`rounded-sm border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${status === "active" ? "border-ok/20 bg-ok/5 text-ok" : "border-danger/20 bg-danger/5 text-danger"}`}>{t(STATUS_LABEL_KEYS[status])}</span>
+                        <span className={`inline-flex items-center rounded-full border px-2.5 py-[5px] text-[10px] font-semibold uppercase leading-none tracking-wider shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${roleChip[role]}`}>{t(ROLE_LABEL_KEYS[role])}</span>
+                        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[5px] text-[10px] font-semibold uppercase leading-none tracking-wider shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${statusChip[status]}`}>
+                            <span aria-hidden="true" className="size-1.5 rounded-full bg-current opacity-85" />
+                            {t(STATUS_LABEL_KEYS[status])}
+                        </span>
+                        {role === "student" && <StudentRankBadges ranks={studentRanks} />}
                     </div>
                 </div>
                 {auraStats && <TotalAuraBadge total={auraStats.totalAura} label={auraStats.kind === "student" ? t("settings.profile.totalAura") : t("settings.profile.groupAura")} />}

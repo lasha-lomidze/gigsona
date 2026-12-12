@@ -1,11 +1,13 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { randomUUID } from "crypto";
+import { hashPassword } from "better-auth/crypto";
+import { and, eq } from "drizzle-orm";
 import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { userRecoveryMeta } from "@/lib/schema";
+import { accounts, userRecoveryMeta } from "@/lib/schema";
 import { getT } from "@/lib/i18n/server";
 import { FORCE_CHANGE_COOKIE } from "./constants";
 
@@ -33,11 +35,22 @@ export async function changePasswordAction(
             return { status: "error", message: t("auth.forceChange.mismatch") };
         }
 
-        // Use better-auth's setPassword (no current-password required — suitable for forced change)
-        await auth.api.setPassword({
-            body: { newPassword },
-            headers: reqHeaders,
-        });
+        const passwordHash = await hashPassword(newPassword);
+        const updated = await db
+            .update(accounts)
+            .set({ password: passwordHash, updatedAt: new Date() })
+            .where(and(eq(accounts.userId, session.user.id), eq(accounts.providerId, "credential")))
+            .returning({ id: accounts.id });
+
+        if (updated.length === 0) {
+            await db.insert(accounts).values({
+                id: randomUUID(),
+                accountId: session.user.id,
+                providerId: "credential",
+                userId: session.user.id,
+                password: passwordHash,
+            });
+        }
 
         // Clear the must-change flag
         await db

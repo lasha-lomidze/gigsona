@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { motionDuration, motionEase } from './ui/motion'
 import { useStore } from '../store/store'
 import { authClient } from "@/lib/auth-client";
+import { PasswordInput } from './ui/PasswordInput';
 import { useT } from '@/lib/i18n/use-t';
 
 export const SignIn = () => {
@@ -88,7 +89,7 @@ export const SignIn = () => {
                     <div className="space-y-1.5">
                         <label className="block text-xs font-medium text-muted">
                             {t('auth.common.password')}
-                            <input type="password" name="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className="field mt-1.5" />
+                            <PasswordInput name="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
                         </label>
                         <div className="flex justify-end">
                             <Link

@@ -7,6 +7,7 @@ import { RegionSetting } from "@/components/RegionSetting";
 import { ThemeSetting } from "@/components/ThemeSetting";
 import { getT } from "@/lib/i18n/server";
 import { BackupCodesSection } from "@/components/BackupCodesSection";
+import { ChangePasswordSection } from "@/components/ChangePasswordSection";
 import { db } from "@/lib/db";
 import { userBackupCodes, userRecoveryMeta } from "@/lib/schema";
 import { eq, count } from "drizzle-orm";
@@ -42,6 +43,7 @@ export default async function SettingsPage() {
             <RegionSetting />
             {session?.user ? (
                 <>
+                    <ChangePasswordSection />
                     <BackupCodesSection
                         hasExistingCodes={hasExistingCodes}
                         lastGeneratedAt={lastGeneratedAt}

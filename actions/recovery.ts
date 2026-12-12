@@ -1,10 +1,11 @@
 "use server";
 
-import { createHash } from "crypto";
+import { createHash, randomUUID } from "crypto";
+import { hashPassword } from "better-auth/crypto";
 import { and, eq, isNull } from "drizzle-orm";
-import { headers } from "next/headers";
 import { db } from "@/lib/db";
-import { userBackupCodes, userRecoveryMeta, users } from "@/lib/schema";
+import { hashBackupCode } from "@/lib/recovery-crypto";
+import { accounts, userBackupCodes, userRecoveryMeta, users } from "@/lib/schema";
 import { getT } from "@/lib/i18n/server";
 
 type RecoveryState = { status: "idle" | "success" | "error"; message: string };
@@ -27,25 +28,68 @@ function checkRateLimit(key: string): boolean {
     return true;
 }
 
-function hashCode(raw: string): string {
-    const normalised = raw.replace(/-/g, "").toUpperCase().trim();
-    return createHash("sha256").update(normalised).digest("hex");
+function hashTempPassword(raw: string): string {
+    return createHash("sha256").update(raw.trim()).digest("hex");
 }
 
-// ---------------------------------------------------------------------------
-// Backup-code redemption
-// ---------------------------------------------------------------------------
-export async function redeemBackupCodeAction(
-    _previousState: RecoveryState,
+async function setCredentialPassword(userId: string, newPassword: string): Promise<void> {
+    const passwordHash = await hashPassword(newPassword);
+    const updated = await db
+        .update(accounts)
+        .set({ password: passwordHash, updatedAt: new Date() })
+        .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "credential")))
+        .returning({ id: accounts.id });
+
+    if (updated.length === 0) {
+        await db.insert(accounts).values({
+            id: randomUUID(),
+            accountId: userId,
+            providerId: "credential",
+            userId,
+            password: passwordHash,
+        });
+    }
+}
+
+async function clearForcePasswordChange(userId: string): Promise<void> {
+    await db
+        .insert(userRecoveryMeta)
+        .values({
+            userId,
+            mustChangePassword: false,
+            mustChangePasswordAt: null,
+            tempPasswordHash: null,
+        })
+        .onConflictDoUpdate({
+            target: userRecoveryMeta.userId,
+            set: {
+                mustChangePassword: false,
+                mustChangePasswordAt: null,
+                tempPasswordHash: null,
+                updatedAt: new Date(),
+            },
+        });
+}
+
+async function handleRecovery(
+    mode: "backup" | "temp",
     formData: FormData,
 ): Promise<RecoveryState> {
     const t = await getT();
     try {
         const email = String(formData.get("email") ?? "").trim().toLowerCase();
         const rawCode = String(formData.get("code") ?? "").trim();
+        const newPassword = String(formData.get("newPassword") ?? "").trim();
+        const confirmPassword = String(formData.get("confirmPassword") ?? "").trim();
 
         if (!email || !rawCode) {
             return { status: "error", message: t("auth.recovery.invalidCode") };
+        }
+        if (newPassword.length < 8) {
+            return { status: "error", message: t("auth.forceChange.tooShort") };
+        }
+        if (newPassword !== confirmPassword) {
+            return { status: "error", message: t("auth.forceChange.mismatch") };
         }
 
         // Rate-limit by email first (before hitting the DB)
@@ -68,114 +112,61 @@ export async function redeemBackupCodeAction(
             return { status: "error", message: t("auth.recovery.rateLimited") };
         }
 
-        const codeHash = hashCode(rawCode);
+        if (mode === "backup") {
+            const codeHash = hashBackupCode(rawCode);
+            const [code] = await db
+                .select({ id: userBackupCodes.id })
+                .from(userBackupCodes)
+                .where(
+                    and(
+                        eq(userBackupCodes.userId, user.id),
+                        eq(userBackupCodes.codeHash, codeHash),
+                        isNull(userBackupCodes.usedAt),
+                    ),
+                );
 
-        // Find an unused backup code matching this hash
-        const [code] = await db
-            .select({ id: userBackupCodes.id })
-            .from(userBackupCodes)
-            .where(
-                and(
-                    eq(userBackupCodes.userId, user.id),
-                    eq(userBackupCodes.codeHash, codeHash),
-                    isNull(userBackupCodes.usedAt),
-                ),
-            );
+            if (!code) {
+                return { status: "error", message: t("auth.recovery.invalidCode") };
+            }
 
-        if (!code) {
-            return { status: "error", message: t("auth.recovery.invalidCode") };
+            await setCredentialPassword(user.id, newPassword);
+            await db
+                .update(userBackupCodes)
+                .set({ usedAt: new Date() })
+                .where(eq(userBackupCodes.id, code.id));
+            await clearForcePasswordChange(user.id);
+        } else {
+            const hash = hashTempPassword(rawCode);
+            const [meta] = await db
+                .select({ tempPasswordHash: userRecoveryMeta.tempPasswordHash })
+                .from(userRecoveryMeta)
+                .where(eq(userRecoveryMeta.userId, user.id));
+
+            if (!meta?.tempPasswordHash || meta.tempPasswordHash !== hash) {
+                return { status: "error", message: t("auth.recovery.invalidCode") };
+            }
+
+            await setCredentialPassword(user.id, newPassword);
+            await clearForcePasswordChange(user.id);
         }
-
-        // Atomically mark the code as used (single-use)
-        await db
-            .update(userBackupCodes)
-            .set({ usedAt: new Date() })
-            .where(eq(userBackupCodes.id, code.id));
-
-        // Flag account: user must set a new password on next sign-in
-        await db
-            .insert(userRecoveryMeta)
-            .values({
-                userId: user.id,
-                mustChangePassword: true,
-                mustChangePasswordAt: new Date(),
-            })
-            .onConflictDoUpdate({
-                target: userRecoveryMeta.userId,
-                set: {
-                    mustChangePassword: true,
-                    mustChangePasswordAt: new Date(),
-                    updatedAt: new Date(),
-                },
-            });
 
         return { status: "success", message: t("auth.recovery.success") };
     } catch (error) {
-        console.error("Backup code redemption failed:", error);
+        console.error("Account recovery failed:", error);
         return { status: "error", message: t("auth.recovery.invalidCode") };
     }
 }
 
-// ---------------------------------------------------------------------------
-// Admin temp-password redemption
-// ---------------------------------------------------------------------------
+export async function redeemBackupCodeAction(
+    _previousState: RecoveryState,
+    formData: FormData,
+): Promise<RecoveryState> {
+    return handleRecovery("backup", formData);
+}
+
 export async function redeemTempPasswordAction(
     _previousState: RecoveryState,
     formData: FormData,
 ): Promise<RecoveryState> {
-    const t = await getT();
-    try {
-        const email = String(formData.get("email") ?? "").trim().toLowerCase();
-        const tempPassword = String(formData.get("code") ?? "").trim();
-
-        if (!email || !tempPassword) {
-            return { status: "error", message: t("auth.recovery.invalidCode") };
-        }
-
-        if (!checkRateLimit(email)) {
-            return { status: "error", message: t("auth.recovery.rateLimited") };
-        }
-
-        const [user] = await db
-            .select({ id: users.id })
-            .from(users)
-            .where(eq(users.email, email));
-
-        if (!user) {
-            return { status: "error", message: t("auth.recovery.invalidCode") };
-        }
-
-        if (!checkRateLimit(user.id)) {
-            return { status: "error", message: t("auth.recovery.rateLimited") };
-        }
-
-        const hash = hashCode(tempPassword);
-
-        const [meta] = await db
-            .select({
-                tempPasswordHash: userRecoveryMeta.tempPasswordHash,
-            })
-            .from(userRecoveryMeta)
-            .where(eq(userRecoveryMeta.userId, user.id));
-
-        if (!meta?.tempPasswordHash || meta.tempPasswordHash !== hash) {
-            return { status: "error", message: t("auth.recovery.invalidCode") };
-        }
-
-        // Consume the temp password (single-use) and enforce password change
-        await db
-            .update(userRecoveryMeta)
-            .set({
-                tempPasswordHash: null,
-                mustChangePassword: true,
-                mustChangePasswordAt: new Date(),
-                updatedAt: new Date(),
-            })
-            .where(eq(userRecoveryMeta.userId, user.id));
-
-        return { status: "success", message: t("auth.recovery.success") };
-    } catch (error) {
-        console.error("Temp password redemption failed:", error);
-        return { status: "error", message: t("auth.recovery.invalidCode") };
-    }
+    return handleRecovery("temp", formData);
 }

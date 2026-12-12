@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { FiShield, FiKey } from "react-icons/fi";
 import { useT } from "@/lib/i18n/use-t";
 import { redeemBackupCodeAction, redeemTempPasswordAction } from "@/actions/recovery";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 type RecoveryMode = "backup" | "temp";
 const initialState = { status: "idle" as const, message: "" };
@@ -17,6 +18,29 @@ export function BackupCodeRecoveryForm() {
     const state = mode === "backup" ? backupState : tempState;
     const pending = mode === "backup" ? backupPending : tempPending;
     const succeeded = state.status === "success";
+
+    const passwordFields = (
+        <>
+            <label className="block text-xs font-medium text-muted">
+                {t("auth.forceChange.newPassword")}
+                <PasswordInput
+                    name="newPassword"
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                />
+            </label>
+            <label className="block text-xs font-medium text-muted">
+                {t("auth.forceChange.confirmPassword")}
+                <PasswordInput
+                    name="confirmPassword"
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                />
+            </label>
+        </>
+    );
 
     return (
         <div className="mt-6 space-y-6">
@@ -72,6 +96,7 @@ export function BackupCodeRecoveryForm() {
                             className="field mt-1.5 font-mono tracking-widest uppercase"
                         />
                     </label>
+                    {passwordFields}
                     <button type="submit" disabled={pending} className="btn btn-primary h-11 w-full">
                         {pending ? t("auth.recovery.pending") : t("auth.recovery.submit")}
                     </button>
@@ -107,6 +132,7 @@ export function BackupCodeRecoveryForm() {
                         </label>
                         <p className="text-xs text-faint">{t("auth.recovery.tempPasswordHint")}</p>
                     </div>
+                    {passwordFields}
                     <button type="submit" disabled={pending} className="btn btn-primary h-11 w-full">
                         {pending ? t("auth.recovery.pending") : t("auth.recovery.submit")}
                     </button>

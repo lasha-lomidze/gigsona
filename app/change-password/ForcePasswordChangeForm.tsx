@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { useT } from "@/lib/i18n/use-t";
 import { changePasswordAction } from "./actions";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 const initialState = { status: "idle" as const, message: "" };
 
@@ -14,24 +15,20 @@ export function ForcePasswordChangeForm() {
         <form action={action} className="mt-6 space-y-4">
             <label className="block text-xs font-medium text-muted">
                 {t("auth.forceChange.newPassword")}
-                <input
+                <PasswordInput
                     name="newPassword"
-                    type="password"
                     required
                     minLength={8}
                     autoComplete="new-password"
-                    className="field mt-1.5"
                 />
             </label>
             <label className="block text-xs font-medium text-muted">
                 {t("auth.forceChange.confirmPassword")}
-                <input
+                <PasswordInput
                     name="confirmPassword"
-                    type="password"
                     required
                     minLength={8}
                     autoComplete="new-password"
-                    className="field mt-1.5"
                 />
             </label>
             <button

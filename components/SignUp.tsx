@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { motionDuration, motionEase } from './ui/motion'
 import { useStore } from '../store/store'
 import { authClient } from '@/lib/auth-client'
+import { PasswordInput } from './ui/PasswordInput'
 import { claimSignupProfile } from '@/actions/profile'
 import { useT } from '@/lib/i18n/use-t'
 
@@ -223,7 +224,7 @@ export const SignUp = () => {
                         </label>
                         <label className="block text-xs font-medium text-muted">
                             {t('auth.common.password')}
-                            <input type="password" name="password" required minLength={8} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} disabled={accountCreated} className="field mt-1.5 disabled:opacity-60" />
+                            <PasswordInput name="password" required minLength={8} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} disabled={accountCreated} className="disabled:opacity-60" />
                             <span className="mt-1 block text-[11px] text-faint">{t('auth.signUp.passwordHint')}</span>
                         </label>
                         {message && <p role="alert" className="text-sm text-danger">{message}</p>}

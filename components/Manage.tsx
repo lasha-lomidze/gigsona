@@ -254,6 +254,13 @@ export const Manage = ({ allStudents, allGroups, initialLessonDate, groupPrefere
         return indexes;
     }, [chosenGroupStudents, sortPreference, auraMap, unnamedStudentLabel, locale]);
 
+    const sortedExportData = useMemo(() => ({
+        students: sortedStudentIndexes.map((studentIndex) => chosenGroupStudents[studentIndex]),
+        auraMap: sortedStudentIndexes.flatMap((studentIndex) =>
+            categories.map((_, categoryIndex) => auraMap[studentIndex * categories.length + categoryIndex] ?? 0),
+        ),
+    }), [sortedStudentIndexes, chosenGroupStudents, auraMap]);
+
     const visibleStudentIndexes = useMemo(() => sortedStudentIndexes.flatMap((studentIndex) =>
         isStudentHidden(studentIndex) ? [] : [studentIndex],
     ), [sortedStudentIndexes, isStudentHidden]);
@@ -1650,10 +1657,10 @@ export const Manage = ({ allStudents, allGroups, initialLessonDate, groupPrefere
                         <ManageExportControls
                             groupName={activeGroup?.name || groupLabel}
                             lessonDate={lessonDate}
-                            students={chosenGroupStudents}
+                            students={sortedExportData.students}
                             categories={categories}
                             categoryLabels={categoryLabels}
-                            auraMap={auraMap}
+                            auraMap={sortedExportData.auraMap}
                             isSaving={saveState === 'saving'}
                             unnamedStudentLabel={unnamedStudentLabel}
                             onBeforeExport={() => {

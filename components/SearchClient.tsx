@@ -125,12 +125,14 @@ export function SearchClientView({
 
     // Search input state for instant debounced typing
     const [inputValue, setInputValue] = useState(query);
+    const [prevQuery, setPrevQuery] = useState(query);
     const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
     // Sync input with external query if changed from navigation
-    useEffect(() => {
+    if (query !== prevQuery) {
+        setPrevQuery(query);
         setInputValue(query);
-    }, [query]);
+    }
 
     // Cleanup timer on unmount
     useEffect(() => {

@@ -36,7 +36,7 @@ Application profile data and roles are stored separately from Better Auth's iden
 ### Setup
 
 ```bash
-git clone https://github.com/<your-username>/gigsona.git
+git clone https://github.com/lasha-lomidze/gigsona.git
 cd gigsona
 npm ci
 cp .env.example .env.local
